@@ -1,0 +1,16 @@
+{"head": "right", "patch": "head", "draw": "r7", "area": 1, "signal": 106750}
+{"head": "right", "patch": "head", "draw": "r6", "area": 1, "signal": 102750}
+{"head": "right", "patch": "head", "draw": "r5", "area": 1, "signal": 100750}
+{"head": "right", "patch": "head", "draw": "r4", "area": 1, "signal": 99750}
+{"head": "right", "patch": "head", "draw": "r3", "area": 1, "signal": 94750}
+{"head": "right", "patch": "head", "draw": "r2", "area": 1, "signal": 99750}
+{"head": "right", "patch": "head", "draw": "r1", "area": 1, "signal": 103750}
+{"head": "right", "patch": "head", "draw": "r0", "area": 1, "signal": 105750}
+{"head": "left", "patch": "head", "draw": "r7", "area": 1, "signal": 103750}
+{"head": "left", "patch": "head", "draw": "r6", "area": 1, "signal": 102750}
+{"head": "left", "patch": "head", "draw": "r5", "area": 1, "signal": 98750}
+{"head": "left", "patch": "head", "draw": "r4", "area": 1, "signal": 98750}
+{"head": "left", "patch": "head", "draw": "r3", "area": 1, "signal": 99750}
+{"head": "left", "patch": "head", "draw": "r2", "area": 1, "signal": 97750}
+{"head": "left", "patch": "head", "draw": "r1", "area": 1, "signal": 99750}
+{"head": "left", "patch": "head", "draw": "r0", "area": 1, "signal": 99750}

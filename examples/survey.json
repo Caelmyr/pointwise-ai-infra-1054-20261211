@@ -1,0 +1,31 @@
+{
+  "key": "desk-17",
+  "station": "scan-north",
+  "draws": [
+    "r0",
+    "r1",
+    "r2",
+    "r3",
+    "r4",
+    "r5",
+    "r6",
+    "r7"
+  ],
+  "patches": {
+    "left": [
+      "foot",
+      "head"
+    ],
+    "right": [
+      "foot",
+      "head"
+    ]
+  },
+  "target_low": 97000,
+  "target_high": 103000,
+  "seam_max": 2000,
+  "detail_min": 5,
+  "seam_min": 6,
+  "step": 1000,
+  "budget": 4
+}

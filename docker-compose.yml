@@ -1,0 +1,10 @@
+services:
+  app:
+    build:
+      context: .
+    ports:
+      - "127.0.0.1:21720:8080"
+    volumes:
+      - bench-data:/data
+volumes:
+  bench-data:

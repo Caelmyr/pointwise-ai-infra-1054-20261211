@@ -1,0 +1,2 @@
+{"format":"copy-controller/1","unit":"detent","station":"scan-north","cycle":"lamp-check-01","settings":{"left":1,"right":0}}
+{"format":"copy-controller/1","unit":"detent","station":"scan-north","cycle":"lamp-check-02","settings":{"left":2,"right":1}}
