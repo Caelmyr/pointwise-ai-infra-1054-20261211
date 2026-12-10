@@ -74,3 +74,29 @@ class TestTransport(unittest.TestCase):
         coverage = self.request(f"/coverage?survey={key}")[1]
         self.assertTrue(all(head["captured_patches"] == 0 for head in coverage["heads"].values()))
         self.assertEqual(self.request("/surveys", raw='{"x":0,"x":1}')[0], 400)
+
+    def test_draw_qualification_strategy_and_dispatch_over_http(self):
+        key = self.survey.key
+        self.request("/surveys", self.survey.public())
+        self.request("/ingest", {"survey": key,
+                                 "observations": [asdict(row) for row in example_rows()]})
+        self.request("/close", {"survey": key})
+        _, qualified = self.request("/qualify", {"survey": key, "left": 1, "right": 0})
+        self.assertEqual(qualified["basis"], "draw")
+        self.assertEqual((qualified["detail"], qualified["seam"]), (5, 5))
+        _, strategy = self.request("/strategy", {"survey": key})
+        self.assertEqual(strategy["decision"], "protect_detail")
+        self.assertEqual(strategy["selected_setup"], {"left": 0, "right": 0})
+        status, dispatched = self.request("/dispatch", {"survey": key})
+        self.assertEqual(status, 201)
+        self.assertTrue(dispatched["dispatched"])
+        card = dispatched["handoff"]["card"]
+        # A drifted readback blocks the plan-released detail kind over the wire.
+        self.request("/readback", {"card": card, "station": self.survey.station,
+                                   "left": 2, "right": 0})
+        status, error = self.request("/claim", {"card": card, "kind": "detail",
+                                                 "worker": "http-desk"})
+        self.assertEqual(status, 400)
+        self.assertIn("no longer qualifies", error["error"])
+        _, receipt = self.request(f"/receipt?card={card}")
+        self.assertEqual(receipt["dispositions"]["detail"]["status"], "blocked")

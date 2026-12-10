@@ -4,10 +4,12 @@ from ..lamps import feed_sheet, movement
 from ..lamps import Detents
 from ..quality import KINDS
 from ..stack import load
+from .eligibility import all_dispositions, disposition
 from .tickets import view
 
 
 def job_states(state):
+    """Compact status map used by the printable card and legacy filters."""
     result = {}
     for kind in KINDS:
         if kind in state["claims"]:
@@ -27,11 +29,16 @@ def receipt(db, card):
     planned = Detents(**state["preview"]["detents"])
     read = state["reading"]
     difference = movement(survey, planned, Detents(**read)) if read else None
+    dispositions = all_dispositions(db, card)
+    jobs = {kind: dispositions[kind]["status"] for kind in KINDS}
     return {
         "card": card, "station": state["station"], "survey": survey.key,
+        "basis": "draw",
         "setup": feed_sheet(survey, planned),
         "controller": difference,
-        "jobs": job_states(state),
+        "readback_detents": read,
+        "jobs": jobs,
+        "dispositions": dispositions,
         "claims": state["claims"],
     }
 
@@ -43,17 +50,19 @@ def board(db, station=None, state=None):
         entry = view(db, card)
         if station is not None and entry["station"] != station:
             continue
-        for kind, status in job_states(entry).items():
-            if state is not None and status != state:
+        for kind in KINDS:
+            info = disposition(db, card, kind)
+            if state is not None and info["status"] != state:
                 continue
             rows.append({"card": card, "survey": entry["survey"], "station": entry["station"],
-                         "kind": kind, "status": status, "worker": entry["claims"].get(kind)})
-    return {"jobs": rows}
+                         "kind": kind, "status": info["status"], "reason": info["reason"],
+                         "worker": entry["claims"].get(kind)})
+    return {"jobs": rows, "basis": "draw"}
 
 
 def export(db, card):
     entry = receipt(db, card)
-    rows = [f"Copy stand handoff {card}", f"Station {entry['station']}",
+    rows = [f"Copy stand handoff {entry['card']}", f"Station {entry['station']}",
             f"Survey {entry['survey']}"]
     for head, detents in entry["setup"]["settings"].items():
         rows.append(f"{head}: {detents} detents")
@@ -64,8 +73,8 @@ def export(db, card):
         rows.append("Controller readback matches the setup")
     else:
         rows.append("Controller readback differs from the setup")
-    for kind, status in entry["jobs"].items():
-        rows.append(f"{kind}: {status}")
+    for kind, info in entry["dispositions"].items():
+        rows.append(f"{kind}: {info['status']} ({info['reason']})")
     return {"card": card, "text": "\n".join(rows) + "\n"}
 
 
@@ -75,8 +84,9 @@ def station_recap(db, station=None):
     for row in rows:
         station = row["station"]
         summary = totals.setdefault(station, {"station": station, "awaiting_readback": 0,
-                                              "available": 0, "review": 0, "claimed": 0})
-        summary[row["status"]] += 1
+                                              "available": 0, "review": 0, "claimed": 0,
+                                              "blocked": 0})
+        summary[row["status"]] = summary.get(row["status"], 0) + 1
     return {"stations": list(totals.values())}
 
 
@@ -87,23 +97,25 @@ def timeline(db, card):
                "settings": state["preview"]["detents"]}]
     if state["reading"] is not None:
         events.append({"event": "controller_readback", "settings": state["reading"]})
-    if state["reading"] is None:
-        outstanding = [kind for kind, status in job_states(state).items()
-                       if status == "awaiting_readback"]
-    else:
-        outstanding = []
+    dispositions = all_dispositions(db, card)
+    outstanding = [kind for kind, info in dispositions.items()
+                   if info["status"] == "awaiting_readback"]
     if state["claims"]:
         events.append({"event": "claimed_work", "workers": state["claims"]})
-    return {"card": card, "survey": state["survey"], "events": events, "awaiting_readback": outstanding}
+    return {"card": card, "survey": state["survey"], "events": events,
+            "awaiting_readback": outstanding, "basis": "draw"}
 
 
 def work_slip(db, card, kind):
-    entry = receipt(db, card)
     if kind not in KINDS:
         raise ValueError("unknown job type")
+    entry = receipt(db, card)
     worker = entry["claims"].get(kind)
     if worker is None:
         raise ValueError(f"{kind} has no recorded claim")
+    info = entry["dispositions"][kind]
     return {"card": card, "kind": kind, "station": entry["station"],
             "survey": entry["survey"], "worker": worker,
-            "controller_matches_setup": entry["controller"]["matched"]}
+            "controller_matches_setup": entry["controller"]["matched"],
+            "basis": "draw", "authorization": info["reason"],
+            "readback_detents": entry["readback_detents"]}

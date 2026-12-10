@@ -3,7 +3,7 @@
 from ..cards import read_card, read_shard
 from .. import handoff as tickets
 from ..lamps import Detents
-from ..quality import rank_comparison
+from ..quality import paired_evaluation, rank_comparison, shift_strategy
 from .. import stack as store
 
 
@@ -16,6 +16,7 @@ def ingest(db, survey, path):
 
 
 def preview(db, key, left, right):
+    """Legacy marginal diagnostic: each bank is sorted independently (basis=rank)."""
     survey, closed = store.load(db, key)
     if not closed:
         raise ValueError("close the survey before previewing")
@@ -23,8 +24,36 @@ def preview(db, key, left, right):
     return rank_comparison(survey, store.observations(db, key), detents)
 
 
+def qualify(db, key, left, right):
+    """Draw-paired shift qualification: left and right of the same draw are compared."""
+    survey, closed = store.load(db, key)
+    if not closed:
+        raise ValueError("close the survey before qualification")
+    detents = Detents.validate(survey, left, right)
+    return paired_evaluation(survey, store.observations(db, key), detents)
+
+
+def strategy(db, key):
+    """Evaluate every executable setup and return the single-setup shift policy."""
+    survey, closed = store.load(db, key)
+    if not closed:
+        raise ValueError("close the survey before building the shift strategy")
+    return shift_strategy(survey, store.observations(db, key))
+
+
+def dispatch(db, key):
+    """Apply the shift policy: issue the selected setup, or return the blocking reasons."""
+    plan = strategy(db, key)
+    if not plan["dispatchable"]:
+        return {"dispatched": False, "strategy": plan}
+    setup = plan["selected_setup"]
+    card = issue(db, key, setup["left"], setup["right"])
+    return {"dispatched": True, "strategy": plan, "handoff": card}
+
+
 def issue(db, key, left, right):
-    report = preview(db, key, left, right)
+    """Issue a card whose qualification is computed on same-draw (basis=draw) pairs."""
+    report = qualify(db, key, left, right)
     survey, _ = store.load(db, key)
     return tickets.issue(db, survey, report)
 

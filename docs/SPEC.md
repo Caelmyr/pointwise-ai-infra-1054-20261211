@@ -10,9 +10,21 @@
 
 `target_low` 和 `target_high` 为扫描照度闭区间，`seam_max` 为跨缝照度差上限，单位均为毫勒克斯。`detail_min`、`seam_min` 为对应任务的最低有效复采组数。`step` 为每挡照度增量，`budget` 为共用余量，可用挡位的左右和最多达到该数。挡位自零起，为无符号整数。
 
+## 当班资格（同次复采配对）
+
+当班资格与边际诊断是两条独立通道。`preview`（`basis: rank`）只把左右各自的照度向量排序后比较，会把不同复采的读数凑到一起，仅供边际分布查看；它不能作为放行依据。
+
+`qualify`（`basis: draw`）按复采 ID 配对：每个 `draw` 下先对该路全部区域的 `signal`、`area` 分别求和再相除，得到该路该次复采的精确照度，再加上 `挡位 * step`。细线扫描只统计左右都落在闭区间 `[target_low, target_high]` 的复采组；跨缝拼接只统计同组左右绝对差不超过 `seam_max` 的组。两者分别与 `detail_min`、`seam_min` 比较，全部比较保留 `Fraction` 精确值，门限按闭区间包含。
+
+遮挡区以零面积、零信号记载；某路某次复采总面积为零（整组遮挡）或缺片时，该 `draw` 进入 `invalid_draws` 并给出 `zero_effective_area` 或 `missing_head` 原因，不计入任何合格组，结论仍可追溯到该复采 ID。分片到达顺序、分块、重复导入和进程重开都不改变结论。
+
+`strategy` 穷举预算内全部可执行挡位对，返回每对的两类计数及当班策略：一对挡位同时过两门限则 `release_both`；不能兼得时按 `detail_first_single_setup` 优先保住细线承诺（`protect_detail`），跨缝进入 `recheck` 复校/待办并记录其推荐挡位；无任何可执行且达标配置时为 `blocked`，不发卡并保留原因。`dispatch` 执行该策略并签发所选挡位卡。
+
 ## 站内操作状态
 
-`preview` 给出基于边际排序的估计。`issue` 记下计划挡位和当时预览，重复签发同一卡可读取既有状态。`readback` 保存卡号所登记的工位和物理挡位。`readback-file` 接受 `copy-controller/1` 的本地 JSON，见样例。`claim` 记录任务种类 `detail` 或 `seam` 的领单人。`receipt` 显示实际读回与计划的偏差及工作队列，`slip` 查看对应领单，`timeline` 列出当前可查的事件组。
+`preview` 给出基于边际排序的估计（独立诊断，不放行）。`qualify` 给出同次复采配对的当班质检，`strategy`/`dispatch` 给出并执行单挡位当班策略。`issue` 记下计划挡位和当时的配对质检（`basis: draw`），重复签发同一卡可读取既有状态。`readback` 保存卡号所登记的工位和物理挡位。`readback-file` 接受 `copy-controller/1` 的本地 JSON，见样例。
+
+领单采用双门限：某类任务必须既在计划质检中放行、又在已保存的控制器读回挡位数下重新通过配对门限，才可 `claim`。计划达标但读回后不达标的任务状态为 `blocked`；计划未放行的任务即使读回恰好达标也保持 `review`，不会静默获得原卡授权。`claim` 记录任务种类 `detail` 或 `seam` 的领单人，未通过的尝试随事务回滚，不留下领单。复校/待办（`review`）不是已放行扫描，`slip` 对其报错。`receipt` 显示实际读回与计划的偏差、每类任务的计划/读回计数与处置原因，`slip` 查看对应领单，`timeline` 列出当前可查的事件组，`board` 按工位和状态展示扫描任务与复校工作。
 
 ## 本机 JSON HTTP
 
@@ -28,8 +40,11 @@ curl http://127.0.0.1:8080/routes
 | `POST /surveys` | 班次对象 |
 | `POST /ingest` | `survey`、`observations` |
 | `POST /close` | `survey` |
-| `POST /preview` | `survey`、`left`、`right` |
-| `POST /issue` | `survey`、`left`、`right` |
+| `POST /preview` | `survey`、`left`、`right`（边际诊断，`basis: rank`） |
+| `POST /qualify` | `survey`、`left`、`right`（同次复采配对，`basis: draw`） |
+| `POST /strategy` | `survey` |
+| `POST /dispatch` | `survey` |
+| `POST /issue` | `survey`、`left`、`right`（按配对质检发卡） |
 | `POST /readback` | `card`、`station`、`left`、`right` |
 | `POST /claim` | `card`、`kind`、`worker` |
 | `GET /card?card=…` | 卡片详情 |

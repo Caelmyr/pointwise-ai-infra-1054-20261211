@@ -17,11 +17,16 @@ def demo(example_path):
         intake = [desk.ingest(db, survey, example / f"{patch}.ndjson")
                   for patch in ("head", "foot")]
         closed = stack.close(db, survey)
-        preview = desk.preview(db, survey, 1, 0)
-        card = desk.issue(db, survey, 1, 0)
-        desk.readback(db, card["card"], card["station"], 1, 0)
+        qualification = desk.qualify(db, survey, 1, 0)
+        strategy = desk.strategy(db, survey)
+        dispatched = desk.dispatch(db, survey)
+        card = dispatched["handoff"]
+        desk.readback(db, card["card"], card["station"],
+                      card["preview"]["detents"]["left"],
+                      card["preview"]["detents"]["right"])
         job = handoff.claim(db, card["card"], "detail", "archive-desk")
-        return {"survey": survey, "intake": intake, "closed": closed, "guide": preview,
+        return {"survey": survey, "intake": intake, "closed": closed,
+                "draw_qualification": qualification, "strategy": strategy,
                 "claim": job, "printable": handoff.export(db, card["card"])}
 
 

@@ -51,6 +51,16 @@ def claim(db, card, kind, worker):
         raise ValueError("controller readback is required")
     if kind not in state["preview"]["eligible"]:
         raise ValueError(f"{kind} was not cleared in the preview")
+    from ..lamps import Detents
+    from ..quality.paired import paired_evaluation
+    from ..stack import load, observations
+    survey, _ = load(db, state["survey"])
+    actual = paired_evaluation(survey, observations(db, state["survey"]),
+                               Detents(**state["reading"]))
+    if kind not in actual["eligible"]:
+        raise ValueError(
+            f"{kind} no longer qualifies under the saved controller readback "
+            f"({actual[kind]} of {actual[f'{kind}_min']} required paired draws)")
     old = state["claims"].get(kind)
     if old is not None and old != worker:
         raise ValueError(f"{kind} has already been claimed")
